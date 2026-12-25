@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Driveline Maps</string>
+    <string name="wheel_service_desc">Not used in Driveline Maps.</string>
+</resources>

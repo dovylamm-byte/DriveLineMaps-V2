@@ -1,0 +1,15 @@
+# never commit the signing key or its passwords
+*.jks
+*.keystore
+github-secrets.txt
+# build output
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+work/
+dist/
+# maps are made fresh by the build, not stored in the repo
+app/src/main/assets/maps/

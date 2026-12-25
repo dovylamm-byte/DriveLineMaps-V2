@@ -1,0 +1,80 @@
+name: Build Driveline Maps
+
+# Actions tab > "Build Driveline Maps" > Run workflow. About 30-60 minutes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Make room (the maps need several GB while building)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the map tool
+        run: |
+          chmod +x gradlew
+          ./gradlew :packtool:installDist --no-daemon
+
+      - name: Build the offline maps (NY / NJ / CT, see maps.json)
+        run: python3 tools/build_packs.py "$PWD/packtool/build/install/packtool/bin/packtool" work app/src/main/assets
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Add the KEYSTORE_B64, STORE_PASS, KEY_ALIAS and KEY_PASS secrets first."; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "DM_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          rm -rf work
+
+      - name: Build the APK
+        env:
+          DM_STORE_PASS: ${{ secrets.STORE_PASS }}
+          DM_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          DM_KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Collect
+        id: out
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/DrivelineMaps.apk
+          SIZE=$(stat -c %s dist/DrivelineMaps.apk)
+          echo "APK size: $((SIZE / 1000000)) MB"
+          if [ "$SIZE" -gt 2000000000 ]; then
+            echo "::warning::The APK is over GitHub's 2 GB release limit. Set \"maxZoom\": 14 in maps.json (about half the size) or drop a region, then build again. The APK is still in this run's Artifacts."
+            echo "big=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload APK (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrivelineMaps-apk
+          path: dist/DrivelineMaps.apk
+          compression-level: 0
+
+      - name: Publish release
+        if: ${{ steps.out.outputs.big != '1' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: maps-${{ github.run_number }}
+          name: Driveline Maps 2.${{ github.run_number }}
+          body: |
+            DrivelineMaps.apk: install on the head unit. Maps for NY, NJ and CT are built in; the first start takes about a minute to set them up.
+          files: dist/DrivelineMaps.apk
