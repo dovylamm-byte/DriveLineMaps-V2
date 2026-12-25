@@ -106,7 +106,7 @@ private val MAPS_APP_SECTIONS = listOf(SettingsSection.NAVIGATION, SettingsSecti
     SettingsSection.TRAFFIC, SettingsSection.UNITS, SettingsSection.ABOUT)
 
 @Composable
-fun SettingsScreen(app: CarApp, onBack: () -> Unit, mapsApp: Boolean = false) {
+fun SettingsScreen(app: CarApp, mapsApp: Boolean = false, onBack: () -> Unit) {
     app.prefs.version.collectAsState().value // redraw immediately when any setting changes
     app.prefs.version.collectAsState().value
     val scope = rememberCoroutineScope()

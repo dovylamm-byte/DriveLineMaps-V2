@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -31,7 +31,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :packtool:installDist --no-daemon
 
-      - name: Build the offline maps (NY / NJ / CT, see maps.json)
+      - name: Build the offline maps (regions in maps.json)
         run: python3 tools/build_packs.py "$PWD/packtool/build/install/packtool/bin/packtool" work app/src/main/assets
 
       - name: Signing key

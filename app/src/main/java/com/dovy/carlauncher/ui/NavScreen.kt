@@ -97,7 +97,7 @@ fun categoryIcon(c: Category): ImageVector = when (c) {
 }
 
 @Composable
-fun NavScreen(app: CarApp, initialCategory: Category?, onBack: () -> Unit, backIcon: ImageVector = Icons.Filled.ArrowBack) {
+fun NavScreen(app: CarApp, initialCategory: Category?, backIcon: ImageVector = Icons.Filled.ArrowBack, onBack: () -> Unit) {
     app.prefs.version.collectAsState().value // redraw immediately when any setting changes
     val nav by app.navigator.state.collectAsState()
     val prefsV by app.prefs.version.collectAsState()
