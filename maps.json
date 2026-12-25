@@ -1,9 +1,8 @@
 {
   "_about": "Regions baked into the APK (Geofabrik paths). maxZoom 15 = full street detail; 14 makes the APK about half the size.",
   "regions": [
-    "north-america/us/new-york",
-    "north-america/us/new-jersey",
-    "north-america/us/connecticut"
-  ],
+  "north-america/us/new-york",
+  "north-america/us/new-jersey"
+],
   "maxZoom": 15
 }
