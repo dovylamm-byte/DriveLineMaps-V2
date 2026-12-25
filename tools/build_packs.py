@@ -150,6 +150,28 @@ def poi_sqlite(tsv: Path, out: Path, region: str):
     db.close()
 
 
+def find_region(idx, by_path, wanted):
+    """Geofabrik moves things around now and then: match the full path, then the last part ("new-york"),
+    then the region id, then the name."""
+    if wanted in by_path:
+        return by_path[wanted]
+    slug = wanted.rstrip("/").split("/")[-1].lower()
+    for path, feat in by_path.items():
+        if path.split("/")[-1].lower() == slug:
+            return feat
+    for feat in idx["features"]:
+        p = feat["properties"]
+        if p.get("id", "").lower() in (slug, wanted.lower()) or p.get("id", "").lower().endswith("/" + slug):
+            if p.get("urls", {}).get("pbf"):
+                return feat
+    for feat in idx["features"]:
+        p = feat["properties"]
+        if p.get("name", "").lower().replace(" ", "-") == slug and p.get("urls", {}).get("pbf"):
+            return feat
+    near = sorted(path for path in by_path if slug.split("-")[0] in path.lower())[:15]
+    sys.exit(f"'{wanted}' isn't in the Geofabrik list. Close matches: {near}")
+
+
 def main():
     packtool, work, assets = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
     cfg = json.loads((HERE / "maps.json").read_text())
@@ -174,10 +196,9 @@ def main():
     print(f"World map build {build}")
 
     for region_path in cfg["regions"]:
-        feat = by_path.get(region_path)
-        if not feat:
-            sys.exit(f"'{region_path}' isn't in the Geofabrik list (use paths like north-america/us/new-york)")
+        feat = find_region(idx, by_path, region_path)
         props = feat["properties"]
+        region_path = re.match(r"https://download\.geofabrik\.de/(.+)-latest\.osm\.pbf$", props["urls"]["pbf"]).group(1)
         rid = props["id"]
         pid = re.sub(r"[^A-Za-z0-9_-]+", "-", rid)
         name = props["name"]
