@@ -117,7 +117,7 @@ class MapsActivity : ComponentActivity() {
             Modifier.fillMaxSize().background(Ac.Black).padding(40.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Image(painterResource(R.drawable.company_logo), null, Modifier.size(150.dp))
+            Image(painterResource(if (Ac.day) R.drawable.company_logo else R.drawable.company_logo_dark), null, Modifier.size(170.dp))
             Text("Driveline Maps", color = Ac.Text, fontSize = 30.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 18.dp))
             Text("by ${BuildConfig.COMPANY}", color = Ac.SilverDim, fontSize = 16.sp)
             Text("Setting up your offline maps… ${(progress * 100).toInt()}%", color = Ac.Silver, fontSize = 18.sp,

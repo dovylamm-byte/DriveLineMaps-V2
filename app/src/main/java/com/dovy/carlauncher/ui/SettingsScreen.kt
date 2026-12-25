@@ -278,7 +278,7 @@ private fun LightSignalTest(app: CarApp) {
                 app.prefs.headlightKey = ""; app.light.watchHeadlights()
             }
         }
-        Hint("If Headlights doesn't follow your lights, tap Teach: you'll switch the lights off, on and off, and the launcher finds the signal your head unit uses.")
+        Hint("If Headlights doesn't follow your lights, tap Teach: you'll switch the lights off, on and off, and the app finds the signal your head unit uses.")
     }
     if (teaching) HeadlightTeacher(app) { teaching = false }
 }
@@ -1088,9 +1088,21 @@ internal fun Toggle(label: String, value: Boolean, set: (Boolean) -> Unit) {
 private fun MapsAppLookSettings(app: CarApp) {
     app.prefs.version.collectAsState().value
     SubHead("Day / night")
-    Segmented(listOf("auto" to "Sunrise / sunset", "day" to "Always day", "night" to "Always night"),
-        app.prefs.themeMode.takeIf { it in setOf("auto", "day", "night") } ?: "auto") { app.prefs.themeMode = it }
-    Hint("Day uses the daytime map below; night is always the dark map.")
+    val modes = buildList {
+        add("auto" to "Sunrise / sunset")
+        add("headlights" to "Headlights")
+        if (app.light.hasLightSensor) add("sensor" to "Light sensor")
+        add("day" to "Always day")
+        add("night" to "Always night")
+    }
+    Segmented(modes, app.prefs.themeMode) { app.prefs.themeMode = it }
+    Hint(when (app.prefs.themeMode) {
+        "headlights" -> "Dark map whenever your headlights are on. If it doesn't follow your lights (older cars), use Teach below."
+        "sensor" -> "Dark when the head unit's light sensor sees it getting dark (waits 8 seconds so tunnels and bridges don't flip it)."
+        "auto" -> "Day map at sunrise, dark map at sunset, worked out offline from your location."
+        else -> "Always this map."
+    })
+    LightSignalTest(app)
     SubHead("Daytime map")
     Segmented(listOf("classic" to "Classic color", "theme" to "Light grey"), app.prefs.mapColors) { app.prefs.mapColors = it }
     SubHead("Text size")
@@ -1103,8 +1115,8 @@ private fun MapsAppAbout() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.dovy.carlauncher.R.drawable.company_logo), "Rockland AutoTek",
-            Modifier.padding(top = 8.dp).size(200.dp).clip(RoundedCornerShape(16.dp)),
+            androidx.compose.ui.res.painterResource(if (Ac.day) com.dovy.carlauncher.R.drawable.company_logo else com.dovy.carlauncher.R.drawable.company_logo_dark),
+            "Rockland AutoTek", Modifier.padding(top = 8.dp).size(200.dp),
         )
         Text("Driveline Maps", color = Ac.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
         Text("Version ${com.dovy.carlauncher.BuildConfig.VERSION_NAME}", color = Ac.SilverDim, fontSize = 13.sp)
