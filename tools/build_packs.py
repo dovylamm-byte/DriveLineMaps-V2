@@ -26,11 +26,21 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+import socket
+
+# GitHub's build machines have no IPv6 route; some servers answer with IPv6 first ("Network is unreachable").
+_orig_getaddrinfo = socket.getaddrinfo
+def _ipv4_first(host, *args, **kw):
+    res = _orig_getaddrinfo(host, *args, **kw)
+    v4 = [r for r in res if r[0] == socket.AF_INET]
+    return v4 or res
+socket.getaddrinfo = _ipv4_first
+
 HERE = Path(__file__).resolve().parent.parent
 UA = {"User-Agent": "DrivelineMaps-build/1.0 (github actions)"}
 
 
-def get(url, dest=None, tries=5):
+def get(url, dest=None, tries=8):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers=UA)
@@ -50,7 +60,7 @@ def get(url, dest=None, tries=5):
             if i == tries - 1:
                 raise
             print(f"  retry {url} ({e})")
-            time.sleep(5 * (i + 1))
+            time.sleep(min(60, 5 * (i + 1)))
 
 
 def latest_protomaps_build():

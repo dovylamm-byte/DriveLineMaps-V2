@@ -39,6 +39,7 @@ class Navigator(private val app: CarApp) {
     private var trafficJob: Job? = null
     private var offCount = 0
     private var lastReroute = 0L
+    private var lastRerouteSpoken = 0L
     private val announced = HashMap<Int, MutableSet<Int>>()
 
     private val _limitKmh = MutableStateFlow<Int?>(null)
@@ -247,16 +248,42 @@ class Navigator(private val app: CarApp) {
         if (offCount >= 2 && now - lastReroute > 3_000 && computeJob?.isActive != true) {
             lastReroute = now
             val dest = s.destination ?: return
-            val heading = fix.heading?.toDouble()?.takeIf { fix.speedMps > 3 }
-            computeJob = app.scope.launch {
-                val r = compute(fix.lat, fix.lon, dest, heading) ?: compute(fix.lat, fix.lon, dest) ?: return@launch
-                announced.clear(); offCount = 0
-                _state.value = _state.value.copy(route = r, progress = r.locate(fix.lat, fix.lon, 0))
-                app.voice.say("Rerouting. " + (r.maneuvers.getOrNull(1)?.let { "In ${spokenDistance(it.distFromStartM)}, ${it.text}" } ?: ""))
-            }
+            computeJob = app.scope.launch { reroute(dest) }
         }
         _state.value = s.copy(progress = p)
         if (offCount == 0) announce(p, fix.speedMps)
+    }
+
+    /**
+     * New route from where the car is NOW. Working out a route takes a moment, and the car keeps moving, so
+     * the result is checked against the newest GPS fix: if the car has already left it (or it would mean
+     * turning around), it is worked out again straight away from the newer position, silently, up to 4 times.
+     * Only a route that fits where the car actually is gets shown and announced. This is what stops the
+     * "recalculating… recalculating…" loop after a missed turn.
+     */
+    private suspend fun reroute(dest: Place) {
+        var tries = 0
+        while (tries++ < 4) {
+            val f = app.location.fix.value ?: return
+            val heading = f.heading?.toDouble()?.takeIf { f.speedMps > 3 }
+            val r = compute(f.lat, f.lon, dest, heading) ?: compute(f.lat, f.lon, dest) ?: return
+            val now = app.location.fix.value ?: f
+            val p = r.locate(now.lat, now.lon, 0)
+            val dir = r.directionAt(p.idx)
+            val nowHeading = now.heading?.toDouble()?.takeIf { now.speedMps > 4 }
+            val stillOn = p.offRouteM <= maxOf(35.0, now.accuracyM * 1.3)
+            val sameWay = nowHeading == null || dir == null || angleDiff(nowHeading, dir) <= 75
+            if (stillOn && sameWay || tries == 4) {
+                announced.clear(); offCount = 0
+                _state.value = _state.value.copy(route = r, progress = p)
+                val t = System.currentTimeMillis()
+                // one "Rerouting" per 20 s, so a busy junction doesn't make it chatter
+                val next = p.next?.let { "In ${spokenDistance(p.toNextM)}, ${it.text}" } ?: ""
+                if (t - lastRerouteSpoken > 20_000) { lastRerouteSpoken = t; app.voice.say("Rerouting. $next") }
+                else app.voice.say(next)
+                return
+            }
+        }
     }
 
     private fun announce(p: Progress, speed: Float) {
