@@ -42,7 +42,8 @@ class CarApp : Application() {
     lateinit var torque: TorqueRepo; private set
     lateinit var overlay: OverlayBar; private set
     lateinit var startup: com.dovy.carlauncher.service.Startup; private set
-    lateinit var light: com.dovy.carlauncher.service.LightSignals; private set
+    /** Headlight (ILL wire) / light-sensor signals. Created on first use, so nothing can touch it too early. */
+    val light: com.dovy.carlauncher.service.LightSignals by lazy { com.dovy.carlauncher.service.LightSignals(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -54,6 +55,9 @@ class CarApp : Application() {
         connectivity = Connectivity(this)
         voice = Voice(this, prefs)
         navigator = Navigator(this)
+        // headlight (ILL wire) / light sensor signals for automatic day-night, like the launcher
+        light.watchHeadlights()
+        light.startPolling()
         // Driveline Maps is only the map and navigation: no TPMS, music, engine, overlay or startup helpers
         updateDayNight()
         scope.launch { while (true) { delay(30_000); updateDayNight() } }
@@ -72,6 +76,8 @@ class CarApp : Application() {
         Ac.day = when (prefs.themeMode) {
             "day" -> true
             "night" -> false
+            "headlights" -> !light.headlights.value
+            "sensor" -> !light.sensorDark.value
             else -> {
                 val (lat, lon) = location.bestLatLon()
                 Sun.isDay(System.currentTimeMillis(), LocalDate.now(), lat, lon)
